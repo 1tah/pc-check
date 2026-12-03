@@ -42,13 +42,18 @@ static class TestRepaint {
             form.EndDrag();int wideHeight=grid.Rows[0].Height,wideWidth=grid.Columns[2].Width,changes=0;
             grid.RowHeightChanged+=(s,e)=>changes++;
             form.BeginDrag();var watch=System.Diagnostics.Stopwatch.StartNew();
+            // A running diagnostic may update a device value during the drag.
+            // This also guarantees a needed reflow on small CI desktops where
+            // Windows clamps the initial form width to the working area.
+            grid[2,0].Value=value+" "+value;
             for(int width=1190;width>=900;width-=10){form.Width=width;form.Refresh();Application.DoEvents();}
             watch.Stop();
             if(changes!=0)throw new Exception("Wrapped row heights were recalculated during live resizing.");
             form.EndDrag();
             Console.WriteLine("Resize metrics: value column "+wideWidth+" -> "+grid.Columns[2].Width+", row "+wideHeight+" -> "+grid.Rows[0].Height+", changes on release "+changes);
             if(grid.Rows[0].Height<=wideHeight || changes==0)throw new Exception("Rows must fit wrapped text after releasing the resize handle.");
-            Console.WriteLine("PASS Filled table keeps row heights while dragging and refits text on release (30 resize steps: "+watch.ElapsedMilliseconds+" ms)");
+            for(int i=0;i<grid.Rows.Count;i++)if(grid.Rows[i].Height<grid.Rows[i].GetPreferredHeight(i,DataGridViewAutoSizeRowMode.AllCells,true))throw new Exception("Wrapped text is clipped after resizing.");
+            Console.WriteLine("PASS Filled table keeps row heights while dragging and refits updated text on release (30 resize steps: "+watch.ElapsedMilliseconds+" ms)");
             form.Close();
         }
         return 0;
