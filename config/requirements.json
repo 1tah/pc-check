@@ -1,0 +1,14 @@
+{
+  "MinCores": 2,
+  "MinRamGB": 8,
+  "MinFreeGB": 20,
+  "MinWindowsBuild": 19041,
+  "MinWidth": 1366,
+  "MinHeight": 768,
+  "MinDownload": 20,
+  "MinUpload": 5,
+  "MaxLatency": 100,
+  "RequireWired": false,
+  "RequireCamera": true,
+  "RequireHeadset": true
+}
