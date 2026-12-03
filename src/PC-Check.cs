@@ -163,6 +163,7 @@ public class MainForm : Form {
     bool running;
     CancellationTokenSource networkCancel;
     public MainForm() {
+        DoubleBuffered=true;SetStyle(ControlStyles.ResizeRedraw,true);
         Text="Диагностика ПК";Icon=Branding.AppIcon();Font=new Font("Segoe UI",10);BackColor=UiTheme.Canvas;ForeColor=UiTheme.Ink;
         var area=Screen.PrimaryScreen.WorkingArea;Size=new Size(Math.Min(1200,area.Width-40),Math.Min(1020,area.Height-40));MinimumSize=new Size(900,680);StartPosition=FormStartPosition.CenterScreen;
         var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Padding=new Padding(24),Margin=new Padding(0)};

@@ -13,17 +13,19 @@ public static class UiTheme {
     public static Color StateBackground(State state){return state==State.Pass?Color.FromArgb(231,246,238):state==State.Fail?Color.FromArgb(253,235,235):Color.FromArgb(255,245,222);}
 }
 public class UiCard : Panel {
-    public UiCard(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);BackColor=Color.White;Padding=new Padding(18);}
-    protected override void OnPaintBackground(PaintEventArgs e){e.Graphics.Clear(Parent==null?UiTheme.Canvas:Parent.BackColor);}
+    // Rounded edges depend on the entire client size. Invalidating only the newly
+    // exposed strip preserves old right/bottom borders inside the resized card.
+    public UiCard(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);BackColor=Color.White;Padding=new Padding(18);}
+    protected override void OnPaintBackground(PaintEventArgs e){using(var brush=new SolidBrush(Parent==null?UiTheme.Canvas:Parent.BackColor))e.Graphics.FillRectangle(brush,ClientRectangle);}
     protected override void OnPaint(PaintEventArgs e){e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;using(var path=UiTheme.Rounded(new RectangleF(0.5f,0.5f,Width-1,Height-1),12))using(var brush=new SolidBrush(BackColor))using(var pen=new Pen(UiTheme.Border)){e.Graphics.FillPath(brush,path);e.Graphics.DrawPath(pen,path);}base.OnPaint(e);}
 }
 public class UiButton : Button {
     bool hovered;
-    public UiButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer,true);FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;}
+    public UiButton(){SetStyle(ControlStyles.UserPaint|ControlStyles.AllPaintingInWmPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,true);FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;Cursor=Cursors.Hand;}
     protected override void OnMouseEnter(EventArgs e){hovered=true;Invalidate();base.OnMouseEnter(e);}
     protected override void OnMouseLeave(EventArgs e){hovered=false;Invalidate();base.OnMouseLeave(e);}
     protected override void OnPaint(PaintEventArgs e){
-        e.Graphics.Clear(Parent==null?UiTheme.Canvas:Parent.BackColor);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+        using(var brush=new SolidBrush(Parent==null?UiTheme.Canvas:Parent.BackColor))e.Graphics.FillRectangle(brush,ClientRectangle);e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
         Color background=!Enabled?Color.FromArgb(227,232,241):hovered?Color.FromArgb(34,78,194):UiTheme.Blue;
         using(var path=UiTheme.Rounded(new RectangleF(0,0,Width-1,Height-1),9))using(var brush=new SolidBrush(background))e.Graphics.FillPath(brush,path);
         TextRenderer.DrawText(e.Graphics,Text,Font,ClientRectangle,Enabled?Color.White:UiTheme.Muted,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
