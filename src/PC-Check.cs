@@ -162,8 +162,10 @@ public class MainForm : Form {
     DateTime? internetEnteredAt;
     bool running;
     CancellationTokenSource networkCancel;
+    readonly System.Windows.Forms.Timer rowLayoutTimer=new System.Windows.Forms.Timer {Interval=150};
+    bool resizingWindow;
     public MainForm() {
-        DoubleBuffered=true;SetStyle(ControlStyles.ResizeRedraw,true);
+        DoubleBuffered=true;
         Text="Диагностика ПК";Icon=Branding.AppIcon();Font=new Font("Segoe UI",10);BackColor=UiTheme.Canvas;ForeColor=UiTheme.Ink;
         var area=Screen.PrimaryScreen.WorkingArea;Size=new Size(Math.Min(1200,area.Width-40),Math.Min(1020,area.Height-40));MinimumSize=new Size(900,680);StartPosition=FormStartPosition.CenterScreen;
         var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Padding=new Padding(24),Margin=new Padding(0)};
@@ -180,14 +182,17 @@ public class MainForm : Form {
         var tableLayout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0)};tableLayout.RowStyles.Add(new RowStyle(SizeType.Absolute,40));tableLayout.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         var caption=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0)};caption.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,45));caption.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,55));
         caption.Controls.Add(new Label {Text="Результаты проверки",Font=new Font("Segoe UI",12,FontStyle.Bold),Dock=DockStyle.Fill,Margin=new Padding(0),TextAlign=ContentAlignment.TopLeft},0,0);
-        caption.Controls.Add(new Label {Text="Нажмите на строку или «Подробнее»",Font=new Font("Segoe UI",9),ForeColor=UiTheme.Muted,Dock=DockStyle.Fill,TextAlign=ContentAlignment.TopRight,Margin=new Padding(0)},1,0);tableLayout.Controls.Add(caption,0,0);
+        caption.Controls.Add(new Label {Text="Нажмите на строку, чтобы открыть пояснение",Font=new Font("Segoe UI",9),ForeColor=UiTheme.Muted,Dock=DockStyle.Fill,TextAlign=ContentAlignment.TopRight,Margin=new Padding(0)},1,0);tableLayout.Controls.Add(caption,0,0);
         table.Dock=DockStyle.Fill;table.Margin=new Padding(0);table.AllowUserToAddRows=false;table.AllowUserToDeleteRows=false;table.AllowUserToResizeRows=false;table.RowHeadersVisible=false;table.BackgroundColor=Color.White;table.BorderStyle=BorderStyle.None;
-        table.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.None;table.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells;table.DefaultCellStyle.WrapMode=DataGridViewTriState.True;table.DefaultCellStyle.Padding=new Padding(12,6,12,6);table.DefaultCellStyle.ForeColor=UiTheme.Ink;table.DefaultCellStyle.BackColor=Color.White;
+        table.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.None;table.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.None;table.DefaultCellStyle.WrapMode=DataGridViewTriState.True;table.DefaultCellStyle.Padding=new Padding(12,6,12,6);table.DefaultCellStyle.ForeColor=UiTheme.Ink;table.DefaultCellStyle.BackColor=Color.White;
         table.AlternatingRowsDefaultCellStyle.BackColor=Color.FromArgb(249,251,254);table.CellBorderStyle=DataGridViewCellBorderStyle.SingleHorizontal;table.GridColor=Color.FromArgb(237,241,247);table.RowTemplate.MinimumHeight=34;
-        table.Columns.Add("name","Проверка");table.Columns.Add("status","Результат");table.Columns.Add("value","Обнаружено");table.Columns.Add("rule","Требование");table.Columns.Add("details","");
-        var weights=new[]{18,17,30,24,11};var widths=new[]{125,130,180,150,95};for(int i=0;i<5;i++){table.Columns[i].FillWeight=weights[i];table.Columns[i].MinimumWidth=widths[i];table.Columns[i].SortMode=DataGridViewColumnSortMode.NotSortable;}
+        table.Columns.Add("name","Проверка");table.Columns.Add("status","Результат");table.Columns.Add("value","Обнаружено");table.Columns.Add("rule","Требование");
+        var weights=new[]{19,17,37,27};var widths=new[]{125,130,180,150};for(int i=0;i<4;i++){table.Columns[i].FillWeight=weights[i];table.Columns[i].MinimumWidth=widths[i];table.Columns[i].SortMode=DataGridViewColumnSortMode.NotSortable;}
         table.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill;
-        table.Columns[4].DefaultCellStyle.ForeColor=UiTheme.Blue;table.Columns[4].DefaultCellStyle.Font=new Font("Segoe UI",9,FontStyle.Bold);
+        // Measuring wrapped text in every row on every resize pixel stalls dragging.
+        // Keep row heights during the drag, then fit them once at the final width.
+        rowLayoutTimer.Tick+=(s,e)=>FitResultRows();
+        table.SizeChanged+=(s,e)=>{rowLayoutTimer.Stop();if(!resizingWindow)rowLayoutTimer.Start();};
         table.EnableHeadersVisualStyles=false;table.ColumnHeadersHeight=42;table.ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing;table.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None;table.ColumnHeadersDefaultCellStyle.BackColor=Color.White;table.ColumnHeadersDefaultCellStyle.ForeColor=UiTheme.Muted;table.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9,FontStyle.Bold);table.ColumnHeadersDefaultCellStyle.Padding=new Padding(12,4,12,4);
         table.RowInvoked+=(s,e)=>ShowResultDetails(e.RowIndex);table.CellPainting+=PaintStatus;
         tableLayout.Controls.Add(table,0,1);tableCard.Controls.Add(tableLayout);layout.Controls.Add(tableCard,0,2);
@@ -200,8 +205,11 @@ public class MainForm : Form {
         start.Text="Проверить ПК";start.Click+=async(s,e)=>await RunCheck();save.Text="Сохранить отчёт";save.Enabled=false;save.Click+=(s,e)=>SaveReport();
         cancelButton.Text="Отменить замер";cancelButton.Enabled=false;cancelButton.Visible=false;cancelButton.Click+=(s,e)=>{if(networkCancel!=null)networkCancel.Cancel();};progress.Width=150;progress.Height=18;progress.Margin=new Padding(8,13,0,0);progress.Visible=false;
         actions.Controls.Add(start);actions.Controls.Add(save);actions.Controls.Add(cancelButton);actions.Controls.Add(progress);layout.Controls.Add(actions,0,4);
-        FormClosed+=(s,e)=>clockTimer.Dispose();FormClosing+=(s,e)=>{if(running){e.Cancel=true;if(networkCancel!=null)networkCancel.Cancel();progressLabel.Text="Завершаем проверку. После остановки окно можно закрыть.";}};
+        FormClosed+=(s,e)=>{clockTimer.Dispose();rowLayoutTimer.Dispose();};FormClosing+=(s,e)=>{if(running){e.Cancel=true;if(networkCancel!=null)networkCancel.Cancel();progressLabel.Text="Завершаем проверку. После остановки окно можно закрыть.";}};
     }
+    protected override void OnResizeBegin(EventArgs e){resizingWindow=true;rowLayoutTimer.Stop();base.OnResizeBegin(e);}
+    protected override void OnResizeEnd(EventArgs e){base.OnResizeEnd(e);resizingWindow=false;FitResultRows();}
+    void FitResultRows(){rowLayoutTimer.Stop();if(!resizingWindow && table.Rows.Count>0)table.FitRows();}
     void ShowResultDetails(int index){if(index>=0 && index<results.Count)using(var dialog=new ResultDetailsForm(results[index]))dialog.ShowDialog(this);}
     void PaintStatus(object sender,DataGridViewCellPaintingEventArgs e){
         if(e.RowIndex<0 || e.RowIndex>=results.Count || e.ColumnIndex!=1)return;
@@ -214,9 +222,10 @@ public class MainForm : Form {
         }e.Handled=true;
     }
     void Add(Result result) {
-        results.Add(result); int index=table.Rows.Add(result.Name,result.Label,result.Value,result.Rule,"Подробнее");
+        results.Add(result); int index=table.Rows.Add(result.Name,result.Label,result.Value,result.Rule);
         var row=table.Rows[index]; row.Cells[1].Style.ForeColor=result.State==State.Pass?Color.FromArgb(23,125,70):result.State==State.Fail?Color.FromArgb(185,40,40):Color.FromArgb(147,93,0);
         row.Cells[1].Style.Font=new Font(table.Font,FontStyle.Bold); row.Cells[0].ToolTipText=result.Detail; row.Cells[2].ToolTipText=result.Detail;
+        if(!resizingWindow)table.FitRow(index);
     }
     void RefreshSummary() {save.Enabled=checkedAt.HasValue;}
     public async Task RunCheck() {
@@ -236,7 +245,7 @@ public class MainForm : Form {
                 internetEnteredAt=measured.At;net=Engine.Internet(requirements,measured);
                 if(net.Any(row=>row.State==State.Unknown))networkError=string.Join(" ",new[]{measured.DownloadError,measured.UploadError,measured.LatencyError}.Where(error=>!string.IsNullOrEmpty(error)).Distinct());
             }catch(Exception ex) {networkError=ex is OperationCanceledException?"Замер отменён.":ex.GetBaseException().Message;foreach(var r in net)r.Detail="Автозамер не завершён: "+networkError;}
-            foreach(var r in net)Add(r);checkedAt=DateTime.Now;RefreshSummary();progressLabel.Text=networkError==null?"Проверка завершена. Пояснения доступны по нажатию на строку или «Подробнее».":"Автозамер: "+networkError;
+            foreach(var r in net)Add(r);checkedAt=DateTime.Now;RefreshSummary();progressLabel.Text=networkError==null?"Проверка завершена. Нажмите на строку таблицы, чтобы открыть пояснение.":"Автозамер: "+networkError;
         }
         catch(Exception ex) {progressLabel.Text="Проверка прервана: "+ex.GetBaseException().Message;}
         finally {checkWatch.Stop();clockTimer.Stop();UpdateTiming();running=false;start.Enabled=true;cancelButton.Enabled=false;cancelButton.Visible=false;progress.Visible=false;networkCancel.Dispose();networkCancel=null;progress.Style=ProgressBarStyle.Blocks;progress.Value=0;}
@@ -282,7 +291,7 @@ public class MainForm : Form {
         bool detailSeen=false;
         using(var closeDetails=new System.Windows.Forms.Timer {Interval=150}){
             closeDetails.Tick+=(s,e)=>{var dialog=Application.OpenForms.OfType<ResultDetailsForm>().FirstOrDefault();if(dialog==null)return;closeDetails.Stop();detailSeen=true;dialog.Refresh();using(var bitmap=new Bitmap(dialog.Width,dialog.Height)){dialog.DrawToBitmap(bitmap,new Rectangle(0,0,dialog.Width,dialog.Height));bitmap.Save(path+"-details.png");}dialog.Close();};
-            closeDetails.Start();var cell=table.GetCellDisplayRectangle(4,Math.Min(6,results.Count-1),false);table.ExplainAt(new Point(cell.Left+cell.Width/2,cell.Top+cell.Height/2));closeDetails.Stop();
+            closeDetails.Start();var cell=table.GetCellDisplayRectangle(0,Math.Min(6,results.Count-1),false);table.ExplainAt(new Point(cell.Left+cell.Width/2,cell.Top+cell.Height/2));closeDetails.Stop();
         }
         bool exported=TestImageExport(path+".png");
         return exported && detailSeen && checkedAt.HasValue && results.Count==13 && table.SelectedCells.Count==0 && table.SelectedRows.Count==0 && table.CurrentCell==null && !cancelButton.Visible && !progress.Visible && results.Where(r=>r.Name=="Входящая скорость" || r.Name=="Исходящая скорость" || r.Name=="Задержка").All(r=>r.State!=State.Unknown && r.Detail.Contains("считан автоматически"));

@@ -9,6 +9,8 @@ public class ResultsGrid : DataGridView {
     public ResultsGrid() {
         ReadOnly=true;TabStop=false;MultiSelect=false;ClipboardCopyMode=DataGridViewClipboardCopyMode.Disable;
     }
+    internal void FitRows(){AutoResizeRows(DataGridViewAutoSizeRowsMode.AllCells,true);}
+    internal void FitRow(int index){AutoResizeRow(index,DataGridViewAutoSizeRowMode.AllCells,true);}
     protected override void SetSelectedCellCore(int columnIndex,int rowIndex,bool selected) {if(!selected)base.SetSelectedCellCore(columnIndex,rowIndex,false);}
     protected override void SetSelectedRowCore(int rowIndex,bool selected) {if(!selected)base.SetSelectedRowCore(rowIndex,false);}
     protected override void SetSelectedColumnCore(int columnIndex,bool selected) {if(!selected)base.SetSelectedColumnCore(columnIndex,false);}

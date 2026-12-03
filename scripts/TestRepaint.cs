@@ -12,6 +12,12 @@ sealed class CardProbe : UiCard {
         }
     }
 }
+sealed class ResizeProbe : MainForm {
+    public void BeginDrag(){base.OnResizeBegin(EventArgs.Empty);}
+    public void EndDrag(){base.OnResizeEnd(EventArgs.Empty);}
+    public ResultsGrid Grid {get{return FindGrid(this);}}
+    static ResultsGrid FindGrid(Control parent){foreach(Control child in parent.Controls){var grid=child as ResultsGrid;if(grid!=null)return grid;grid=FindGrid(child);if(grid!=null)return grid;}return null;}
+}
 static class TestRepaint {
     [STAThread] static int Main() {
         using(var card=new CardProbe())using(var bitmap=new Bitmap(320,220)) {
@@ -28,6 +34,23 @@ static class TestRepaint {
             if(bitmap.GetPixel(10,10).ToArgb()!=Color.Magenta.ToArgb() || bitmap.GetPixel(45,45).ToArgb()!=Color.White.ToArgb())throw new Exception("Partial paint must respect the update clip.");
         }
         Console.WriteLine("PASS Rounded cards erase old borders after resize and respect partial paint clips");
+        using(var form=new ResizeProbe()) {
+            form.Show();form.Width=1200;Application.DoEvents();var grid=form.Grid;
+            if(grid.Columns.Count!=4)throw new Exception("Results must have four columns without a details button.");
+            string value="USB audio device USB audio device USB audio device USB audio device USB audio device USB audio device USB audio device USB audio device USB audio device USB audio device USB audio device USB audio device";
+            for(int i=0;i<13;i++)grid.Rows.Add("Test "+i,"Pass",value,"Requirement text");
+            form.EndDrag();int wideHeight=grid.Rows[0].Height,wideWidth=grid.Columns[2].Width,changes=0;
+            grid.RowHeightChanged+=(s,e)=>changes++;
+            form.BeginDrag();var watch=System.Diagnostics.Stopwatch.StartNew();
+            for(int width=1190;width>=900;width-=10){form.Width=width;form.Refresh();Application.DoEvents();}
+            watch.Stop();
+            if(changes!=0)throw new Exception("Wrapped row heights were recalculated during live resizing.");
+            form.EndDrag();
+            Console.WriteLine("Resize metrics: value column "+wideWidth+" -> "+grid.Columns[2].Width+", row "+wideHeight+" -> "+grid.Rows[0].Height+", changes on release "+changes);
+            if(grid.Rows[0].Height<=wideHeight || changes==0)throw new Exception("Rows must fit wrapped text after releasing the resize handle.");
+            Console.WriteLine("PASS Filled table keeps row heights while dragging and refits text on release (30 resize steps: "+watch.ElapsedMilliseconds+" ms)");
+            form.Close();
+        }
         return 0;
     }
 }
