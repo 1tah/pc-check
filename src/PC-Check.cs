@@ -167,9 +167,9 @@ public class MainForm : Form {
     public MainForm() {
         DoubleBuffered=true;
         Text="Диагностика ПК";Icon=Branding.AppIcon();Font=new Font("Segoe UI",10);BackColor=UiTheme.Canvas;ForeColor=UiTheme.Ink;
-        var area=Screen.PrimaryScreen.WorkingArea;Size=new Size(Math.Min(1200,area.Width-40),Math.Min(1020,area.Height-40));MinimumSize=new Size(900,680);StartPosition=FormStartPosition.CenterScreen;
-        var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Padding=new Padding(24),Margin=new Padding(0)};
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,80));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,76));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,106));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,52));Controls.Add(layout);
+        var area=Screen.PrimaryScreen.WorkingArea;Size=new Size(Math.Min(1200,area.Width-40),Math.Min(960,area.Height-40));MinimumSize=new Size(900,680);StartPosition=FormStartPosition.CenterScreen;
+        var layout=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=4,Padding=new Padding(24),Margin=new Padding(0)};
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute,80));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,76));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.Absolute,112));Controls.Add(layout);
         var header=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0,0,0,16)};
         header.RowStyles.Add(new RowStyle(SizeType.Percent,100));header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,68));header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         header.Controls.Add(new PictureBox {Image=Branding.LogoImage(),SizeMode=PictureBoxSizeMode.Zoom,Dock=DockStyle.Fill,Margin=new Padding(0,8,20,8)},0,0);
@@ -193,18 +193,22 @@ public class MainForm : Form {
         // Keep row heights during the drag, then fit them once at the final width.
         rowLayoutTimer.Tick+=(s,e)=>FitResultRows();
         table.SizeChanged+=(s,e)=>{rowLayoutTimer.Stop();if(!resizingWindow)rowLayoutTimer.Start();};
-        table.EnableHeadersVisualStyles=false;table.ColumnHeadersHeight=42;table.ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing;table.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None;table.ColumnHeadersDefaultCellStyle.BackColor=Color.White;table.ColumnHeadersDefaultCellStyle.ForeColor=UiTheme.Muted;table.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9,FontStyle.Bold);table.ColumnHeadersDefaultCellStyle.Padding=new Padding(12,4,12,4);
+        table.EnableHeadersVisualStyles=false;table.ColumnHeadersHeight=42;table.ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.DisableResizing;table.ColumnHeadersBorderStyle=DataGridViewHeaderBorderStyle.None;table.ColumnHeadersDefaultCellStyle.BackColor=Color.FromArgb(237,242,249);table.ColumnHeadersDefaultCellStyle.ForeColor=UiTheme.Ink;table.ColumnHeadersDefaultCellStyle.Font=new Font("Segoe UI",9,FontStyle.Bold);table.ColumnHeadersDefaultCellStyle.Padding=new Padding(12,4,12,4);
         table.RowInvoked+=(s,e)=>ShowResultDetails(e.RowIndex);table.CellPainting+=PaintStatus;
         tableLayout.Controls.Add(table,0,1);tableCard.Controls.Add(tableLayout);layout.Controls.Add(tableCard,0,2);
+        var bottom=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=new Padding(0)};bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));bottom.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,388));bottom.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.Controls.Add(bottom,0,3);
         var footer=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(0),Padding=new Padding(0,4,0,8)};footer.RowStyles.Add(new RowStyle(SizeType.Absolute,58));footer.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         timingLabel.Dock=DockStyle.Fill;timingLabel.ForeColor=UiTheme.Muted;timingLabel.Margin=new Padding(0);timingLabel.Font=new Font("Segoe UI",9);timingLabel.Text="Профиль требований: "+Requirements.ProfileId+"\nВремя проверки появится после запуска.";footer.Controls.Add(timingLabel,0,0);
-        progressLabel.Dock=DockStyle.Fill;progressLabel.ForeColor=UiTheme.Muted;progressLabel.Margin=new Padding(0);progressLabel.Font=new Font("Segoe UI",9);progressLabel.Text="Готово к проверке.";footer.Controls.Add(progressLabel,0,1);layout.Controls.Add(footer,0,3);
+        progressLabel.Dock=DockStyle.Fill;progressLabel.ForeColor=UiTheme.Muted;progressLabel.Margin=new Padding(0);progressLabel.Font=new Font("Segoe UI",9);progressLabel.Text="Готово к проверке.";footer.Controls.Add(progressLabel,0,1);bottom.Controls.Add(footer,0,0);
         clockTimer.Tick+=(s,e)=>UpdateTiming();
+        var actionArea=new TableLayoutPanel {Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,Margin=new Padding(16,6,0,0)};actionArea.RowStyles.Add(new RowStyle(SizeType.Absolute,52));actionArea.RowStyles.Add(new RowStyle(SizeType.Percent,100));bottom.Controls.Add(actionArea,1,0);
         var actions=new FlowLayoutPanel {Dock=DockStyle.Fill,WrapContents=false,Margin=new Padding(0)};
+        var networkActions=new FlowLayoutPanel {Dock=DockStyle.Fill,WrapContents=false,Margin=new Padding(0)};
         foreach(var button in new[]{start,save,cancelButton}){button.AutoSize=false;button.Size=new Size(180,44);button.Font=new Font("Segoe UI",10,FontStyle.Bold);button.Margin=new Padding(0,0,12,0);}
+        save.Margin=new Padding(0);
         start.Text="Проверить ПК";start.Click+=async(s,e)=>await RunCheck();save.Text="Сохранить отчёт";save.Enabled=false;save.Click+=(s,e)=>SaveReport();
         cancelButton.Text="Отменить замер";cancelButton.Enabled=false;cancelButton.Visible=false;cancelButton.Click+=(s,e)=>{if(networkCancel!=null)networkCancel.Cancel();};progress.Width=150;progress.Height=18;progress.Margin=new Padding(8,13,0,0);progress.Visible=false;
-        actions.Controls.Add(start);actions.Controls.Add(save);actions.Controls.Add(cancelButton);actions.Controls.Add(progress);layout.Controls.Add(actions,0,4);
+        actions.Controls.Add(start);actions.Controls.Add(save);networkActions.Controls.Add(cancelButton);networkActions.Controls.Add(progress);actionArea.Controls.Add(actions,0,0);actionArea.Controls.Add(networkActions,0,1);
         FormClosed+=(s,e)=>{clockTimer.Dispose();rowLayoutTimer.Dispose();};FormClosing+=(s,e)=>{if(running){e.Cancel=true;if(networkCancel!=null)networkCancel.Cancel();progressLabel.Text="Завершаем проверку. После остановки окно можно закрыть.";}};
     }
     protected override void OnResizeBegin(EventArgs e){resizingWindow=true;rowLayoutTimer.Stop();base.OnResizeBegin(e);}
@@ -212,6 +216,7 @@ public class MainForm : Form {
     void FitResultRows(){rowLayoutTimer.Stop();if(!resizingWindow && table.Rows.Count>0)table.FitRows();}
     void ShowResultDetails(int index){if(index>=0 && index<results.Count)using(var dialog=new ResultDetailsForm(results[index]))dialog.ShowDialog(this);}
     void PaintStatus(object sender,DataGridViewCellPaintingEventArgs e){
+        if(e.RowIndex==-1 && e.ColumnIndex>=0){e.Paint(e.ClipBounds,DataGridViewPaintParts.All);using(var pen=new Pen(UiTheme.Border))e.Graphics.DrawLine(pen,e.CellBounds.Left,e.CellBounds.Bottom-1,e.CellBounds.Right,e.CellBounds.Bottom-1);e.Handled=true;return;}
         if(e.RowIndex<0 || e.RowIndex>=results.Count || e.ColumnIndex!=1)return;
         e.Paint(e.ClipBounds,DataGridViewPaintParts.Background|DataGridViewPaintParts.Border);var result=results[e.RowIndex];
         using(var font=new Font("Segoe UI",9,FontStyle.Bold)){
