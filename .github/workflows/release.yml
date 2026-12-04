@@ -5,48 +5,135 @@ on:
     tags:
       - 'v[0-9]*'
 
+  release:
+    types: [published]
+
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Версия релиза, например v1.4.4'
+        required: true
+        type: string
+
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   release:
     runs-on: windows-2022
     timeout-minutes: 10
-    permissions:
-      contents: write
+
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+
     steps:
       - name: Checkout release tag
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
+
+      - name: Set application version
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$') {
+              throw 'Expected a vMAJOR.MINOR.PATCH tag.'
+          }
+
+          $version = $env:RELEASE_TAG.Substring(1) + '.0'
+          $file = 'src/AssemblyInfo.cs'
+
+          $content = Get-Content -LiteralPath $file -Raw
+
+          $content = $content -replace 'AssemblyVersion\("[^"]+"\)', "AssemblyVersion(`"$version`")"
+          $content = $content -replace 'AssemblyFileVersion\("[^"]+"\)', "AssemblyFileVersion(`"$version`")"
+
+          Set-Content -LiteralPath $file -Value $content -Encoding utf8
+
+          Write-Host "Application version: $version"
+
       - name: Compile and validate release version
         shell: pwsh
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          if($env:RELEASE_TAG -notmatch '^v\d+\.\d+\.\d+$'){throw 'Expected a vMAJOR.MINOR.PATCH tag.'}
           ./scripts/compile.ps1
-          $expected=$env:RELEASE_TAG.Substring(1)+'.0'
-          $actual=(Get-Item -LiteralPath 'build/PC-Check.exe').VersionInfo.FileVersion
-          if($actual -ne $expected){throw "EXE version $actual does not match tag $env:RELEASE_TAG."}
+
+          $expected = $env:RELEASE_TAG.Substring(1) + '.0'
+          $actual = (Get-Item -LiteralPath 'build/PC-Check.exe').VersionInfo.FileVersion
+
+          if ($actual -ne $expected) {
+              throw "EXE version $actual does not match tag $env:RELEASE_TAG."
+          }
+
+          Write-Host "EXE version validated: $actual"
+
       - name: Run offline self-tests
         shell: pwsh
         run: ./scripts/test.ps1
+
+      - name: Generate SHA256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -LiteralPath 'build/PC-Check.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
+
+          "$hash  PC-Check.exe" | Set-Content -LiteralPath 'build/SHA256SUMS.txt' -Encoding utf8NoBOM
+
       - name: Publish executable
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          $hash=(Get-FileHash -LiteralPath 'build/PC-Check.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  PC-Check.exe" | Set-Content -LiteralPath 'build/SHA256SUMS.txt' -Encoding utf8NoBOM
-          $releaseArgs=@('release','create',$env:RELEASE_TAG,'build/PC-Check.exe','build/build-info.json','build/SHA256SUMS.txt','--verify-tag','--title',"Диагностика ПК $env:RELEASE_TAG",'--latest')
-          $notes=Join-Path 'releases' ($env:RELEASE_TAG+'.md')
-          if(Test-Path -LiteralPath $notes){$releaseArgs+=@('--notes-file',$notes)}else{$releaseArgs+='--generate-notes'}
-          & gh @releaseArgs
-          if($LASTEXITCODE -ne 0){throw 'Release publication failed.'}
+          $tag = $env:RELEASE_TAG
+
+          $files = @(
+              'build/PC-Check.exe',
+              'build/build-info.json',
+              'build/SHA256SUMS.txt'
+          )
+
+          gh release view $tag --json tagName 2>$null
+
+          if ($LASTEXITCODE -eq 0) {
+              Write-Host "Release already exists. Uploading assets..."
+
+              gh release upload $tag @files --clobber
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw 'Release assets upload failed.'
+              }
+          }
+          else {
+              Write-Host "Creating new release..."
+
+              $releaseArgs = @(
+                  'release',
+                  'create',
+                  $tag
+              ) + $files + @(
+                  '--verify-tag',
+                  '--title',
+                  "Диагностика ПК $tag",
+                  '--latest'
+              )
+
+              $notes = Join-Path 'releases' ($tag + '.md')
+
+              if (Test-Path -LiteralPath $notes) {
+                  $releaseArgs += @('--notes-file', $notes)
+              }
+              else {
+                  $releaseArgs += '--generate-notes'
+              }
+
+              & gh @releaseArgs
+
+              if ($LASTEXITCODE -ne 0) {
+                  throw 'Release publication failed.'
+              }
+          }
+
+          Write-Host "Release $tag published successfully."
