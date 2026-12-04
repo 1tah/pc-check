@@ -1,10 +1,10 @@
 {
   "MinCores": 2,
-  "MinRamGB": 8,
+  "MinRamGB": 4,
   "MinFreeGB": 20,
   "MinWindowsBuild": 19041,
-  "MinWidth": 1366,
-  "MinHeight": 768,
+  "MinWidth": 1600,
+  "MinHeight": 900,
   "MinDownload": 75,
   "MinUpload": 75,
   "MaxLatency": 100,
